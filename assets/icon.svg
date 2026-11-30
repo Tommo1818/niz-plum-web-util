@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#ea580c"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">NP</text>
+  <rect width="64" height="64" rx="14" fill="#116055"/>
+  <rect x="4" y="4" width="56" height="52" rx="10" fill="#187a6c"/>
+  <text x="32" y="30" dy="0.36em" text-anchor="middle" font-family="'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif" font-size="27" font-weight="700" letter-spacing="-1" fill="#f4f4f2">NP</text>
 </svg>

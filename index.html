@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plum 68 Utility</title>
+  <meta name="description" content="A clearer, browser-based configurator and guide for the NiZ Plum 68 EC keyboard.">
+  <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#17181c" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=DM+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Same theme logic and storage key as tommo1818.github.io, applied before paint.
+    (function () {
+      var stored = null;
+      try { stored = localStorage.getItem("theme"); } catch (e) {}
+      var dark = stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (dark) document.documentElement.classList.add("dark");
+    })();
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">NP</span>
+        <span class="brand-name">Plum 68 Utility</span>
+      </a>
+      <div class="conn">
+        <span id="conn-status" class="pill" data-state="off">Not connected</span>
+        <button id="connect" class="btn primary small">Connect keyboard</button>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Switch to dark mode" aria-label="Switch to dark mode" aria-pressed="false">
+          <svg class="sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <svg class="moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <div class="container tabs-inner">
+        <button role="tab" data-tab="keymap" aria-selected="true">Keymap</button>
+        <button role="tab" data-tab="actuation">Actuation</button>
+        <button role="tab" data-tab="shortcuts">Shortcuts</button>
+        <button role="tab" data-tab="lighting">Lighting</button>
+        <button role="tab" data-tab="usage">Key stats</button>
+        <button role="tab" data-tab="guide">Guide</button>
+      </div>
+    </nav>
+  </header>
+
+  <div class="banner-wrap">
+    <div id="unsupported" class="banner warn" hidden>
+      This browser can't talk to USB keyboards. Open this page in <strong>Chrome</strong> or <strong>Edge</strong> on a
+      computer to connect. You can still use the actuation tester, shortcuts and guide.
+    </div>
+    <div id="error" class="banner error" hidden></div>
+  </div>
+
+  <main>
+    <!-- KEYMAP -->
+    <section id="tab-keymap" class="tab-panel">
+      <div class="intro">
+        <p class="eyebrow">Keymap</p>
+        <h2>What every key does</h2>
+        <p class="lede">Pick a profile and layer, click a key, and choose what it should do. Changes stay on this page
+          until you press <strong>Write to keyboard</strong>.</p>
+      </div>
+      <div class="toolbar">
+        <div class="seg" id="profile-seg" role="group" aria-label="Profile"></div>
+        <div class="seg" id="layer-seg" role="group" aria-label="Layer">
+          <button data-layer="base" aria-pressed="true">Base</button>
+          <button data-layer="fn">Fn layer</button>
+          <button data-layer="fn2">Fn2 layer</button>
+        </div>
+        <div class="spacer"></div>
+        <button id="backup" class="btn small" disabled>Download backup</button>
+        <label class="btn small" id="restore-label" aria-disabled="true">
+          Restore backup<input id="restore" type="file" accept=".json,application/json" hidden disabled>
+        </label>
+      </div>
+      <p class="layer-hint" id="layer-hint"></p>
+
+      <div class="kb" id="kb-keymap"></div>
+
+      <div class="detail" id="detail">
+        <p class="muted">Click a key to see what it does and change it.</p>
+      </div>
+    </section>
+
+    <!-- ACTUATION -->
+    <section id="tab-actuation" class="tab-panel" hidden>
+      <div class="intro">
+        <p class="eyebrow">Actuation</p>
+        <h2>Rapid trigger &amp; actuation</h2>
+        <p class="lede">Your Plum reports how far every key is pressed, hundreds of times a second. Press any key to see
+          its real travel, where your settings put the trigger and the rapid-trigger zone, and the exact depth at which
+          your computer saw it <strong>register</strong> and <strong>release</strong>.</p>
+      </div>
+
+      <div class="act-grid">
+        <div class="card scope">
+          <div class="scope-hud">
+            <span class="dot" id="act-live-dot"></span>
+            <span id="act-key">Live travel</span>
+            <span class="mode" id="act-mode"></span>
+          </div>
+          <div class="scope-stage">
+            <div id="act-svg"></div>
+            <div class="scope-empty" id="act-empty">
+              <p><strong>Connect your keyboard to see live key travel.</strong></p>
+              <p class="muted">Use the USB cable, in Chrome or Edge.</p>
+            </div>
+          </div>
+          <div class="meter-row">
+            <div class="meter"><b id="m-depth">–</b><span>Depth now</span></div>
+            <div class="meter"><b id="m-max">–</b><span>Deepest</span></div>
+            <div class="meter"><b id="m-act">–</b><span>Registered at</span></div>
+            <div class="meter"><b id="m-rel">–</b><span>Released at</span></div>
+          </div>
+          <div class="scope-caption" id="act-caption">The trace follows whichever key you press. Click a key on the
+            map below to lock onto it.</div>
+          <div class="kb compact depth" id="act-board"></div>
+        </div>
+
+        <div class="card flat">
+          <div class="control">
+            <h3>Rapid trigger settings <span class="chip tag" id="trig-sel-count">No keys selected</span></h3>
+            <p>Each key has three settings. Select keys on the board below (or <button class="linkish" id="trig-all"
+                type="button">select all</button>), set the values, and apply.</p>
+            <div class="range">
+              <label for="trig-upper">Upper limit <span class="muted">· where the key first triggers</span>
+                <output id="trig-upper-out"></output></label>
+              <input type="range" id="trig-upper" min="8" max="28" step="1" value="10">
+            </div>
+            <div class="range">
+              <label for="trig-lower">Lower limit <span class="muted">· bottom of the rapid-trigger zone</span>
+                <output id="trig-lower-out"></output></label>
+              <input type="range" id="trig-lower" min="10" max="30" step="1" value="25">
+            </div>
+            <div class="range">
+              <label for="trig-thresh">Threshold <span class="muted">· movement that re-triggers / resets</span>
+                <output id="trig-thresh-out"></output></label>
+              <input type="range" id="trig-thresh" min="0" max="4" step="1" value="0">
+            </div>
+            <div class="toolbar" style="margin-top:.9rem">
+              <div class="seg" id="trig-presets" role="group" aria-label="Presets">
+                <button type="button" data-preset="factory">Factory</button>
+                <button type="button" data-preset="fast">Most sensitive</button>
+                <button type="button" data-preset="calm">Least sensitive</button>
+              </div>
+            </div>
+            <div class="toolbar">
+              <button class="btn primary small" id="trig-apply" type="button" disabled>Apply to selected keys</button>
+              <button class="btn small" id="trig-clear" type="button">Clear selection</button>
+            </div>
+          </div>
+
+          <div class="control">
+            <h3>Save <span class="chip" id="trig-state"></span></h3>
+            <p>Changes stay on this page until you write them. A backup of the current settings downloads first.</p>
+            <div class="toolbar" style="margin-top:.75rem">
+              <button class="btn primary small" id="trig-write" type="button" disabled>Write to keyboard</button>
+              <button class="btn small" id="trig-discard" type="button" disabled>Discard changes</button>
+              <button class="btn small" id="trig-factory-all" type="button">All keys to factory</button>
+              <label class="btn small" id="trig-restore-label" aria-disabled="true">Restore backup<input id="trig-restore"
+                  type="file" accept=".json,application/json" hidden disabled></label>
+            </div>
+          </div>
+
+          <div class="control">
+            <h3>Trigger point <span class="chip">Fn + '</span></h3>
+            <p>A separate, keyboard-wide setting. Hold <kbd>Fn</kbd> and tap <kbd>'</kbd> to cycle <b>High</b> (indicator
+              flashes once), <b>Fit</b> (twice) and <b>Low</b> (three times). Press a key afterwards and watch where
+              "Registered at" lands.</p>
+          </div>
+
+          <div class="control">
+            <h3>Not yet identified <span class="chip">Fn + Shift</span></h3>
+            <p><kbd>Fn</kbd> + <kbd>Left Shift</kbd> and <kbd>Fn</kbd> + <kbd>Right Shift</kbd> are on the factory Fn
+              layer, but NiZ's software doesn't name them. Press one, then tap a key here: if the register or release
+              depths shift, it changes rapid trigger.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="intro" style="margin-top:2rem;margin-bottom:1rem">
+        <h3>Per-key settings</h3>
+        <p class="lede">Big number: upper limit. Small: lower limit · threshold (mm). Click keys to select them.</p>
+      </div>
+      <div class="kb trig" id="trig-board"></div>
+    </section>
+
+    <!-- SHORTCUTS -->
+    <section id="tab-shortcuts" class="tab-panel" hidden>
+      <div class="intro">
+        <p class="eyebrow">Shortcuts</p>
+        <h2>What your keyboard can do</h2>
+        <p class="lede">Everything below is done <strong>on the keyboard itself</strong>: hold <kbd>Fn</kbd> (bottom row,
+          right of Right Alt) and press the key shown. Settings that change a mode usually need the combo
+          <strong>held for about 3 seconds</strong>, and the indicator light flashes to confirm.</p>
+        <p class="muted mono" style="font-size:.78rem;margin-top:.6rem" id="shortcuts-source"></p>
+      </div>
+      <div class="kb compact" id="kb-shortcuts"></div>
+      <div id="shortcut-list" class="cards"></div>
+      <div class="card always">
+        <h3>Always available</h3>
+        <dl class="combos">
+          <dt><kbd>Esc</kbd> + <kbd>Left Ctrl</kbd> + <kbd>→</kbd> + <kbd>Del</kbd>, hold 5 s</dt>
+          <dd>Factory reset: restores the original keymap and settings.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- LIGHTING -->
+    <section id="tab-lighting" class="tab-panel" hidden>
+      <div class="intro">
+        <p class="eyebrow">Lighting · untested</p>
+        <h2>Per-key backlight colours</h2>
+        <p class="lede">Paint a colour onto each key, then write it to the keyboard. Click or drag across keys.</p>
+      </div>
+      <div class="banner warn" style="margin-bottom:1rem">
+        <strong>Untested.</strong> This is built from NiZ's own software, but it hasn't been tried on a backlit keyboard.
+        The Plum 68 Pro S has no backlight, though it still stores a colour table, which this page can read. Writing
+        changes only the colours, never the keymap, and a backup downloads first.
+      </div>
+      <div class="light-tools">
+        <div class="swatches" id="light-swatches" role="group" aria-label="Colours"></div>
+        <input type="color" id="light-custom" value="#74d6c4" aria-label="Custom colour">
+        <div class="spacer"></div>
+        <button class="btn small" id="light-fill">Fill all</button>
+        <button class="btn small" id="light-rainbow">Rainbow</button>
+        <button class="btn small" id="light-factory">Factory colours</button>
+      </div>
+      <div class="kb paint" id="kb-light"></div>
+      <div class="toolbar" style="margin-top:1rem">
+        <span class="chip" id="light-state"></span>
+        <div class="spacer"></div>
+        <button class="btn small" id="light-read" disabled>Read from keyboard</button>
+        <button class="btn primary small" id="light-write" disabled>Write colours</button>
+      </div>
+      <p class="muted" style="margin-top:1rem;font-size:.9rem">Lighting effects, brightness and speed are changed on the
+        keyboard with Fn combos. See the Shortcuts tab for the keys on your layout.</p>
+    </section>
+
+    <!-- USAGE -->
+    <section id="tab-usage" class="tab-panel" hidden>
+      <div class="intro">
+        <p class="eyebrow">Key stats</p>
+        <h2>How you type</h2>
+        <p class="lede">Your keyboard keeps a lifetime press count for every key. Brighter keys get pressed more.</p>
+      </div>
+      <div id="usage-empty" class="empty">
+        <p>Connect your keyboard to load its press counters.</p>
+      </div>
+      <div id="usage-body" hidden>
+        <div class="stats" id="usage-stats"></div>
+        <div class="kb heat" id="kb-usage"></div>
+        <div class="toolbar" style="margin-top:1rem"><button class="btn small" id="usage-refresh">Refresh</button></div>
+        <h3 class="subhead">Most pressed</h3>
+        <ol class="toplist" id="usage-top"></ol>
+      </div>
+    </section>
+
+    <!-- GUIDE -->
+    <section id="tab-guide" class="tab-panel prose" hidden>
+      <p class="eyebrow">Guide</p>
+      <h2>How the Plum 68 works</h2>
+
+      <h3 id="g-layers">Layers: Base, Fn, Fn2</h3>
+      <p>Every key has one job per <em>layer</em>. The <strong>Base</strong> layer is what you get normally. Holding
+        <kbd>Fn</kbd> switches the whole keyboard to the <strong>Fn layer</strong> for as long as you hold it. That's where
+        the F-keys, arrows-as-Home/End, mouse keys and all the keyboard settings live. A key set to <em>Fn2</em>
+        opens the <strong>Fn2 layer</strong> the same way. The factory keymap has no Fn2 key, so Fn2 is a spare
+        layer until you assign one (Caps Lock is a popular choice).</p>
+
+      <h3 id="g-profiles">Office mode and Program 1–3</h3>
+      <p><kbd>Fn</kbd> + <kbd>`</kbd> (top-right key) cycles four modes. <strong>Office</strong> uses the factory layout
+        (the M light stays on for 3 seconds). <strong>Program 1</strong>, <strong>2</strong> and <strong>3</strong> use
+        your own layouts (the M light flashes once, twice or three times). The keyboard remembers the mode after
+        power-off.</p>
+      <p class="note">The Keymap tab shows three profiles, each with its own Base, Fn and Fn2 layers. These should be
+        Program 1–3. That's inferred from NiZ's software, not confirmed yet. If an edit doesn't seem to apply, press
+        <kbd>Fn</kbd> + <kbd>`</kbd> until you reach the matching Program mode.</p>
+
+      <h3 id="g-rapid">Rapid trigger</h3>
+      <p>Your Plum has <em>dynamic rapid trigger</em>: once a key is pressed, it releases as soon as it rises a little,
+        and fires again as soon as it dips a little, instead of waiting to pass a fixed point. That makes fast repeated
+        taps and quick direction changes in games register sooner. Each key has three settings:</p>
+      <ul>
+        <li><strong>Upper limit</strong> (0.8–2.8 mm): how deep the key goes before it first triggers.</li>
+        <li><strong>Lower limit</strong> (1.0–3.0 mm): the bottom of the zone where rapid trigger works.</li>
+        <li><strong>Threshold</strong> (0.3–0.7 mm): how far the key has to move to release or re-trigger. Smaller is
+          more sensitive.</li>
+      </ul>
+      <p>The factory setting is 1.0 / 2.5 / 0.3 mm on every key. Change them on the <strong>Actuation</strong> tab,
+        where the live trace shows exactly where each press registers and releases. That tells you what the settings
+        really do, whatever the labels say.</p>
+
+      <h3 id="g-trigger">Trigger point (High / Fit / Low)</h3>
+      <p>Separately, <kbd>Fn</kbd> + <kbd>'</kbd> (quote, left of Enter) cycles a keyboard-wide trigger point:
+        <strong>High</strong> (indicator flashes once), <strong>Fit</strong> (twice) and <strong>Low</strong> (three
+        times). It's remembered after power-off. NiZ doesn't say how it interacts with the per-key rapid trigger
+        settings, so try each level and compare the "Registered at" depth on the Actuation tab.</p>
+
+      <h3 id="g-bt">Wireless</h3>
+      <ul>
+        <li><kbd>Fn</kbd> + <kbd>U</kbd> / <kbd>I</kbd>: Bluetooth device 1 / 2. <strong>Hold 3 s</strong> to pair a
+          new device (the light flashes slowly while pairing). <strong>Tap</strong> to reconnect (it flashes fast). The
+          light stays on for 5 seconds once connected.</li>
+        <li><kbd>Fn</kbd> + <kbd>O</kbd>: NiZ's low-latency 2.4 GHz USB receiver, if you have one. Hold 3 s to pair,
+          tap to reconnect.</li>
+        <li><kbd>Fn</kbd> + <kbd>P</kbd>: while plugged in, switch between typing over USB and wirelessly.</li>
+        <li><kbd>Fn</kbd> + <kbd>Y</kbd>: battery check. Unplugged, hold for 3 s; the lights under U I O P show 1–4 bars.</li>
+        <li><kbd>Fn</kbd> + <kbd>R</kbd>: USB report rate, 1 / 2 / 4 / 8 kHz (the indicator flashes 1–4 times).
+          Default 8 kHz.</li>
+      </ul>
+      <h3 id="g-modes">Game mode and ECO mode</h3>
+      <p><kbd>Fn</kbd> + <kbd>G</kbd> turns on <strong>Game mode</strong> (faster scanning, more power).
+        <kbd>Fn</kbd> + <kbd>B</kbd> turns on <strong>ECO mode</strong> (slower scanning, longer battery life). Use Game
+        mode when wired and ECO on battery.</p>
+
+      <h3 id="g-reset">If something goes wrong</h3>
+      <ul>
+        <li><strong>Win and Alt seem swapped:</strong> the keyboard is in Mac mode. Hold <kbd>Fn</kbd> +
+          <kbd>Left Alt</kbd> for 3 s (one flash = Windows, two = Mac).</li>
+        <li><strong>Caps Lock acts like Ctrl (or the reverse):</strong> hold <kbd>Fn</kbd> + <kbd>Left Ctrl</kbd> for 3 s
+          to swap them back.</li>
+        <li><strong>Mouse cursor moves when you press letters:</strong> you're holding Fn. W/A/S/D on the Fn layer
+          are mouse keys.</li>
+        <li><strong>Layout is a mess:</strong> restore the backup this page downloaded before your last write, or do a
+          factory reset: hold <kbd>Esc</kbd> + <kbd>Left Ctrl</kbd> + <kbd>→</kbd> + <kbd>Del</kbd> for 5 seconds.</li>
+      </ul>
+
+      <h3 id="g-about">About this tool</h3>
+      <p>This is an unofficial, open-source tool. It talks to the keyboard's configuration interface directly from your
+        browser using WebHID, so it works only in Chrome and Edge, and only over the USB cable. Nothing is uploaded
+        anywhere. Shortcut descriptions are based on NiZ's manuals for the Plum 66/68 and the official 68EC software;
+        details may differ slightly on your model.</p>
+    </section>
+  </main>
+
+  <div class="savebar" id="savebar" hidden>
+    <span id="savebar-text"></span>
+    <div class="spacer"></div>
+    <button class="btn small" id="discard">Discard</button>
+    <button class="btn primary small" id="write">Write to keyboard</button>
+  </div>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h3 id="confirm-title"></h3>
+      <div id="confirm-body"></div>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel">Cancel</button>
+        <button class="btn primary" value="ok" id="confirm-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="progress">
+    <h3 id="progress-title">Working…</h3>
+    <progress id="progress-bar" max="1" value="0"></progress>
+    <p class="muted" id="progress-text"></p>
+  </dialog>
+
+  <footer class="foot">
+    <div class="container foot-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">NP</span>
+        <span>Plum 68 Utility</span>
+      </a>
+      <span>Not affiliated with NiZ. Protocol from NiZ's own software and
+        <a href="https://github.com/NickCao/nizctl">nizctl</a>.</span>
+      <a href="https://tommo1818.github.io/">tommo1818.github.io ↗</a>
+    </div>
+  </footer>
+</body>
+</html>
