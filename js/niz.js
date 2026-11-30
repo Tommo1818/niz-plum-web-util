@@ -43,6 +43,9 @@ const OP = {
   TRIGGER_START: 0xd2,
   TRIGGER_DATA: 0xd4,
   TRIGGER_END: 0xd1,
+  KEY_LOCK: 0xd9,
+  CALIB_INIT: 0xdb,
+  CALIB_PRESS: 0xdd,
   TRAVEL: 0xcf,
 };
 
@@ -324,6 +327,39 @@ export class NizKeyboard extends EventTarget {
       }
     }
     return this.writeBlock(OP.TRIGGER_START, OP.TRIGGER_DATA, OP.TRIGGER_END, bytes);
+  }
+
+  /** Lock or unlock normal key output on the keyboard (used during calibration). */
+  keyLock(locked = true) {
+    return this.exclusive(() => this.send(OP.KEY_LOCK, locked ? [] : [1]));
+  }
+
+  /**
+   * Initial (resting) capacitance calibration. Hands must be completely off the keyboard.
+   * Wait ~3 s after sending for the firmware to finish sampling the baseline.
+   */
+  calibInit() {
+    return this.exclusive(() => this.send(OP.CALIB_INIT));
+  }
+
+  /**
+   * Press (bottom-out) calibration for whichever key(s) are currently held all the way down.
+   * Waits briefly for the keyboard's acknowledgement packet (if any).
+   */
+  calibPress(timeoutMs = 1000) {
+    return this.exclusive(() => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.listener = null; resolve(false); }, timeoutMs);
+      this.listener = () => {
+        clearTimeout(timer);
+        this.listener = null;
+        resolve(true);
+      };
+      this.send(OP.CALIB_PRESS).catch((e) => {
+        clearTimeout(timer);
+        this.listener = null;
+        reject(e);
+      });
+    }));
   }
 
   /**

@@ -28,6 +28,7 @@ const st = {
   active: false,
   polling: false,
   userPaused: false,
+  calibrating: false,
   windowFocused: true,
   focus: 32,           // physical key whose travel is traced (A)
   locked: false,       // user clicked a key on the live map
@@ -61,7 +62,7 @@ function wakePoll() {
   if (wakeResolve) { const r = wakeResolve; wakeResolve = null; r(); }
 }
 
-const shouldPoll = () => st.active && !st.userPaused && st.windowFocused && !!st.getKb();
+const shouldPoll = () => st.active && !st.userPaused && !st.calibrating && st.windowFocused && !!st.getKb();
 
 function syncPolling() {
   if (shouldPoll()) {
@@ -79,6 +80,7 @@ export function initActuation({ getKb }) {
   st.windowFocused = !document.hidden && document.hasFocus();
   buildScope();
   buildEditor();
+  buildCalibration();
   window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("keyup", onKeyUp, true);
   window.addEventListener("focus", () => { st.windowFocused = !document.hidden; syncPolling(); });
@@ -405,6 +407,7 @@ function renderAll() {
   $("#trig-discard").disabled = !dirty();
   $("#trig-restore").disabled = !kb;
   $("#trig-restore-label").setAttribute("aria-disabled", String(!kb));
+  $("#calib-open").disabled = !kb;
   setState(!kb ? "Demo · factory values" : !st.original ? "Not read yet" : dirty() ? "Unsaved changes" : "Matches the keyboard");
 
   renderBoard($("#trig-board"), {
@@ -474,4 +477,89 @@ async function restoreFromFile(e) {
   } catch (err) {
     setState(err.message);
   }
+}
+
+// ---------------------------------------------------------------- sensor calibration
+
+function buildCalibration() {
+  const dlg = $("#calib-dialog");
+  const step1 = $("#calib-step-1");
+  const busy = $("#calib-step-busy");
+  const step2 = $("#calib-step-2");
+  const bar = $("#calib-progress");
+  const status = $("#calib-status");
+  let locked = false;
+  let pressCount = 0;
+
+  const showStep = (which) => {
+    step1.hidden = which !== 1;
+    busy.hidden = which !== "busy";
+    step2.hidden = which !== 2;
+  };
+
+  const unlockAndClose = async () => {
+    const kb = st.getKb();
+    if (locked && kb) {
+      locked = false;
+      try { await kb.keyLock(false); } catch {}
+    }
+    st.calibrating = false;
+    if (dlg.open) dlg.close();
+    syncPolling();
+  };
+
+  $("#calib-open").addEventListener("click", () => {
+    if (!st.getKb()) return;
+    st.calibrating = true;
+    syncPolling();
+    pressCount = 0;
+    status.textContent = "";
+    showStep(1);
+    dlg.showModal();
+  });
+
+  $("#calib-cancel-1").addEventListener("click", unlockAndClose);
+  $("#calib-finish").addEventListener("click", unlockAndClose);
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); unlockAndClose(); });
+
+  $("#calib-start").addEventListener("click", async () => {
+    const kb = st.getKb();
+    if (!kb) return unlockAndClose();
+    showStep("busy");
+    bar.value = 0;
+    try {
+      await kb.keyLock(true);
+      locked = true;
+      await kb.calibInit();
+      const totalMs = 3000;
+      const t0 = performance.now();
+      while (performance.now() - t0 < totalMs) {
+        bar.value = Math.min(1, (performance.now() - t0) / totalMs);
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      bar.value = 1;
+      status.textContent = "Initial baseline saved ✓";
+      showStep(2);
+    } catch (e) {
+      status.textContent = `Calibration failed: ${e.message}`;
+      showStep(2);
+    }
+  });
+
+  $("#calib-press").addEventListener("click", async () => {
+    const kb = st.getKb();
+    if (!kb) return unlockAndClose();
+    const btn = $("#calib-press");
+    btn.disabled = true;
+    status.textContent = "Calibrating held key(s)…";
+    try {
+      await kb.calibPress();
+      pressCount++;
+      status.textContent = `Press calibration done (${pressCount}) ✓ — release and repeat, or finish.`;
+    } catch (e) {
+      status.textContent = `Press calibration failed: ${e.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
 }

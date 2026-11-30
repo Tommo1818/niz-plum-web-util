@@ -591,7 +591,11 @@ dialog::backdrop { background: rgb(20 23 28 / 0.35); backdrop-filter: blur(3px);
 html.dark dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 dialog h3 { margin-bottom: 0.75rem; font-size: 1.3rem; }
 dialog p { margin: 0.5rem 0; color: var(--fg-muted); line-height: 1.6; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+dialog h4 { margin: 1rem 0 0.35rem; font-size: 1rem; color: var(--fg-strong); }
+dialog code { font: 500 0.82em var(--font-mono); color: var(--fg); }
+.calib-note { font-size: 0.85rem; padding: 0.65rem 0.85rem; border-radius: 0.75rem; background: var(--surface-alt); border: 1px solid var(--border); }
+.calib-status { font: 500 0.82rem var(--font-mono); color: var(--accent); min-height: 1.4em; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; flex-wrap: wrap; }
 progress { width: 100%; height: 6px; accent-color: var(--accent); }
 
 /* ---------- footer ---------- */

@@ -184,6 +184,15 @@
           </div>
 
           <div class="control">
+            <h3>Sensor calibration <span class="chip">Mouse-only</span></h3>
+            <p>Re-zeros the capacitive sensors if a key ghosts, double-types, or stops registering (e.g. after swapping
+              domes or modding). Not needed for normal use.</p>
+            <div class="toolbar" style="margin-top:.75rem">
+              <button class="btn small" id="calib-open" type="button" disabled>Calibrate sensors…</button>
+            </div>
+          </div>
+
+          <div class="control">
             <h3>Not yet identified <span class="chip">Fn + Shift</span></h3>
             <p><kbd>Fn</kbd> + <kbd>Left Shift</kbd> and <kbd>Fn</kbd> + <kbd>Right Shift</kbd> are on the factory Fn
               layer, but NiZ's software doesn't name them. Press one, then tap a key here: if the register or release
@@ -370,6 +379,41 @@
     <h3 id="progress-title">Working…</h3>
     <progress id="progress-bar" max="1" value="0"></progress>
     <p class="muted" id="progress-text"></p>
+  </dialog>
+
+  <dialog id="calib-dialog">
+    <h3>Sensor calibration</h3>
+    <p class="calib-note">Use your <strong>mouse</strong> for every button below — the keyboard is locked during
+      calibration so held keys don't type. If anything ever gets stuck locked, unplug and replug the USB cable.
+      <em>Protocol from <code>nizctl</code> (<code>0xD9 / 0xDB / 0xDD</code>); untested on 68pro(S)BT.</em></p>
+
+    <div class="calib-step" id="calib-step-1">
+      <h4>1. Initial baseline (hands off)</h4>
+      <p>Take your hands completely off the keyboard and make sure no key is pressed. This records the resting
+        <code>0.0 mm</code> floor for all 68 sensors (~3 seconds).</p>
+      <div class="dialog-actions">
+        <button class="btn" id="calib-cancel-1" type="button">Cancel</button>
+        <button class="btn primary" id="calib-start" type="button">Lock &amp; run initial calibration</button>
+      </div>
+    </div>
+
+    <div class="calib-step" id="calib-step-busy" hidden>
+      <h4>Calibrating resting baseline…</h4>
+      <p>Keep your hands off the keyboard.</p>
+      <progress id="calib-progress" max="1" value="0"></progress>
+    </div>
+
+    <div class="calib-step" id="calib-step-2" hidden>
+      <h4>2. Press calibration (optional)</h4>
+      <p>Hold any key(s) you want to calibrate <strong>all the way to the bottom</strong>, then click
+        <strong>Calibrate held key(s)</strong>. Repeat for other keys as needed, or finish now if you only needed the
+        baseline.</p>
+      <p class="calib-status" id="calib-status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button class="btn" id="calib-press" type="button">Calibrate held key(s)</button>
+        <button class="btn primary" id="calib-finish" type="button">Finish &amp; unlock keyboard</button>
+      </div>
+    </div>
   </dialog>
 
   <footer class="foot">

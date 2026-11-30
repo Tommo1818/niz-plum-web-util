@@ -58,7 +58,10 @@ Requests are `[0x00, opcode, payload…]`.
 | `E1` | Begin backlight write, then `00 E0 len bytes…` chunks, then 64 × `E6` | none (untested on hardware) |
 | `D3` | Read dynamic rapid trigger table: 68 × [upper, lower, threshold] | `00 D4 len bytes…` packets, then `D1 D1 …` |
 | `D2` | Begin trigger write, then `00 D4 len bytes…` chunks, then 64 × `D1` | none |
-| `CF` | Live key travel: `00 CF key` | `00 CF key depth` (depth in 0.1 mm, 0–40); about 500 polls/s |
+| `D9` | Key lock (`00 D9 00`) / unlock (`00 D9 01`) during calibration | none |
+| `DB` | Initial resting-baseline calibration (hands off, ~3 s) | none |
+| `DD` | Press (bottom-out) calibration for currently held key(s) | ack packet |
+| `CF` | Live key travel: `00 CF key` | `00 CF key depth` (depth in 0.1 mm, 0–40) |
 
 Trigger values: upper limit 8–28 and lower limit 10–30 (0.1 mm units), threshold 0–4 meaning 0.3–0.7 mm.
 Factory: 10 / 25 / 0. These come from NiZ's `68pro.exe` / `68proHWI.dll` v1.0.5, the app for this
