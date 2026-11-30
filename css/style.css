@@ -475,6 +475,14 @@ input[type="search"]:focus, input[type="text"]:focus, select:focus { outline: no
 .scope-hud .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dg-line-strong); }
 .scope-hud .dot.live { background: var(--green); }
 .scope-hud .mode { margin-left: auto; }
+.hud-btn {
+  border: 1px solid var(--dg-line-strong); background: transparent; color: var(--fg-muted);
+  border-radius: 999px; padding: 0.1rem 0.55rem; cursor: pointer;
+  font: 500 10px var(--font-mono); letter-spacing: 0.8px; text-transform: uppercase;
+  transition: border-color 0.15s, color 0.15s;
+}
+.hud-btn:hover { border-color: var(--accent); color: var(--accent); }
+.hud-btn[hidden] { display: none; }
 .scope svg { display: block; width: 100%; height: auto; }
 .scope-caption {
   padding: 0.5rem 0.9rem; border-top: 1px solid var(--dg-line); background: var(--dg-bg);

@@ -13,8 +13,10 @@ const FACTORY = [10, 25, 0];
 const PRESETS = { factory: [10, 25, 0], fast: [8, 30, 0], calm: [28, 30, 4] };
 const TRACE_MS = 3000;
 const MAX_DEPTH = 40;              // 4.0 mm, in the keyboard's 0.1 mm units
-const FOLLOW_DEPTH = 6;            // a swept key deeper than 0.6 mm takes over the trace
-const FOCUS_POLLS_PER_SWEEP = 4;   // focus key gets ~4/5 of the polls
+const POLL_ACTIVE_MS = 25;         // ~40 Hz while typing/moving (keeps MCU responsive)
+const POLL_IDLE_MS = 100;          // ~10 Hz when the traced key is at rest
+const POLL_MIN_GAP_MS = 10;        // always leave breathing room between HID requests
+const ACTIVE_HOLD_MS = 1500;       // stay at active rate briefly after the last key event
 const PASSIVE_TAGS = ["INPUT", "SELECT", "TEXTAREA"];
 const BLOCK_DEFAULT = new Set(["Space", "Quote", "Slash", "Backspace", "ArrowUp", "ArrowDown",
   "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Enter"]);
@@ -25,6 +27,8 @@ const st = {
   getKb: () => null,
   active: false,
   polling: false,
+  userPaused: false,
+  windowFocused: true,
   focus: 32,           // physical key whose travel is traced (A)
   locked: false,       // user clicked a key on the live map
   depth: new Array(69).fill(0),
@@ -32,6 +36,7 @@ const st = {
   events: [],          // {t, d, kind: "act"|"rel"} for the focus key
   maxDepth: 0,
   lastAct: null, lastRel: null,
+  lastActivity: 0,
   pollCount: 0, pollRate: 0, rateAt: 0,
   errors: 0,
   // trigger table
@@ -42,27 +47,64 @@ const st = {
 };
 
 let svg, g = {}, raf = 0;
+let wakeTimer = 0, wakeResolve = null;
+
+function sleepPoll(ms) {
+  return new Promise((resolve) => {
+    wakeResolve = resolve;
+    wakeTimer = setTimeout(() => { wakeTimer = 0; wakeResolve = null; resolve(); }, ms);
+  });
+}
+
+function wakePoll() {
+  if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = 0; }
+  if (wakeResolve) { const r = wakeResolve; wakeResolve = null; r(); }
+}
+
+const shouldPoll = () => st.active && !st.userPaused && st.windowFocused && !!st.getKb();
+
+function syncPolling() {
+  if (shouldPoll()) {
+    startPolling();
+  } else {
+    st.polling = false;
+    wakePoll();
+  }
+}
 
 // ---------------------------------------------------------------- public API
 
 export function initActuation({ getKb }) {
   st.getKb = getKb;
+  st.windowFocused = !document.hidden && document.hasFocus();
   buildScope();
   buildEditor();
   window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("keyup", onKeyUp, true);
+  window.addEventListener("focus", () => { st.windowFocused = !document.hidden; syncPolling(); });
+  window.addEventListener("blur", () => { st.windowFocused = false; syncPolling(); });
+  document.addEventListener("visibilitychange", () => {
+    st.windowFocused = !document.hidden && document.hasFocus();
+    syncPolling();
+  });
+  $("#act-toggle").addEventListener("click", () => {
+    st.userPaused = !st.userPaused;
+    syncPolling();
+  });
 }
 
 export function setActuationActive(on) {
   st.active = on;
   if (on) {
+    st.windowFocused = !document.hidden && document.hasFocus();
     renderAll();
     if (!raf) raf = requestAnimationFrame(frame);
-    startPolling();
+    syncPolling();
   } else {
     cancelAnimationFrame(raf);
     raf = 0;
     st.polling = false;
+    wakePoll();
   }
 }
 
@@ -81,54 +123,48 @@ export async function onKeyboardChanged() {
   } else {
     st.table = Uint8Array.from({ length: TRIGGER_BYTES }, (_, i) => FACTORY[i % 3]);
   }
-  if (st.active) { renderAll(); startPolling(); }
+  if (st.active) { renderAll(); syncPolling(); }
 }
 
 // ---------------------------------------------------------------- live polling
 
 async function startPolling() {
-  if (st.polling || !st.getKb()) return;
+  if (st.polling || !shouldPoll()) return;
   st.polling = true;
-  let sweep = 1, n = 0;
+  st.pollCount = 0;
   st.rateAt = performance.now();
-  while (st.polling && st.active) {
+  while (st.polling && shouldPoll()) {
     const kb = st.getKb();
     if (!kb) break;
+    const key = st.focus;
+    const t0 = performance.now();
     try {
-      // While the traced key is moving it gets most polls (smooth trace); while it's at rest
-      // the sweep across the board gets most, so a newly pressed key is picked up quickly.
-      const busy = st.depth[st.focus] >= 3 || st.locked;
-      const slot = n++ % (FOCUS_POLLS_PER_SWEEP + 1);
-      const useSweep = busy ? slot === FOCUS_POLLS_PER_SWEEP : slot !== 0;
-      let key = st.focus;
-      if (useSweep) {
-        key = sweep;
-        sweep = sweep % 68 + 1;
-        if (key === st.focus) { key = sweep; sweep = sweep % 68 + 1; }
-      }
       const d = await kb.readTravel(key);
       st.errors = 0;
-      st.depth[key] = d;
       const t = performance.now();
       if (key === st.focus) {
+        st.depth[key] = d;
         st.trace.push({ t, d });
         st.maxDepth = Math.max(st.maxDepth, d);
         st.pollCount++;
+        if (d >= 2) st.lastActivity = t;
         // markers recorded before we had a fresh reading for this key take this one
         for (const ev of st.events) {
           if (ev.d != null) continue;
           ev.d = d;
           if (ev.kind === "act") { st.lastAct = d; st.maxDepth = d; } else st.lastRel = d;
         }
-      } else if (!st.locked && d >= FOLLOW_DEPTH && st.depth[st.focus] < 3) {
-        setFocus(key);
       }
+      const targetMs = t - st.lastActivity < ACTIVE_HOLD_MS ? POLL_ACTIVE_MS : POLL_IDLE_MS;
+      const wait = Math.max(POLL_MIN_GAP_MS, targetMs - (t - t0));
+      await sleepPoll(wait);
     } catch (e) {
       if (++st.errors > 20) {
         st.polling = false;
         setCaption(`Live travel stopped: ${e.message}`);
         break;
       }
+      await sleepPoll(POLL_IDLE_MS);
     }
   }
   st.polling = false;
@@ -136,13 +172,16 @@ async function startPolling() {
 
 function setFocus(n, lock = false) {
   if (lock) st.locked = !(st.locked && st.focus === n);
-  if (n === st.focus) return;
+  st.lastActivity = performance.now();
+  if (n === st.focus) { wakePoll(); return; }
+  st.depth[st.focus] = 0;
   st.focus = n;
   st.trace = [];
   st.events = [];
   st.maxDepth = 0;
   st.lastAct = st.lastRel = null;
   updateForm(n);
+  wakePoll();
 }
 
 // Browser key events tell us when the OS saw the key register / release.
@@ -152,16 +191,22 @@ function onKeyDown(e) {
   if (e.repeat) return;
   const n = KEY_BY_CODE.get(e.code);
   if (!n) return;
+  st.lastActivity = performance.now();
   let fresh = true;
   if (!st.locked && n !== st.focus) { setFocus(n); fresh = false; }
   if (n === st.focus) addEvent("act", fresh);
+  wakePoll();
 }
 
 function onKeyUp(e) {
   if (!st.active) return;
   if (BLOCK_DEFAULT.has(e.code) && !PASSIVE_TAGS.includes(e.target?.tagName)) e.preventDefault();
   const n = KEY_BY_CODE.get(e.code);
-  if (n && n === st.focus) addEvent("rel", st.events.every((ev) => ev.d != null));
+  if (n && n === st.focus) {
+    st.lastActivity = performance.now();
+    addEvent("rel", st.events.every((ev) => ev.d != null));
+    wakePoll();
+  }
 }
 
 /** Mark where the OS saw the key register/release. If we've only just started tracing this key,
@@ -266,8 +311,14 @@ function frame(now) {
     $("#m-act").textContent = st.lastAct == null ? "–" : mm(st.lastAct);
     $("#m-rel").textContent = st.lastRel == null ? "–" : mm(st.lastRel);
     $("#act-key").textContent = `${KEYS[st.focus - 1].hint}${st.locked ? " · locked" : ""}`;
-    $("#act-mode").textContent = live && st.polling ? `${st.pollRate} samples/s` : live ? "paused" : "offline";
-    $("#act-live-dot").classList.toggle("live", live && d >= 3);
+    $("#act-mode").textContent = !live ? "offline"
+      : st.userPaused ? "paused"
+      : !st.windowFocused ? "paused · unfocused"
+      : st.polling ? `${st.pollRate} samples/s` : "paused";
+    const toggle = $("#act-toggle");
+    toggle.hidden = !live;
+    toggle.textContent = st.userPaused ? "Resume" : "Pause";
+    $("#act-live-dot").classList.toggle("live", live && st.polling && d >= 3);
     for (const btn of $("#act-board").querySelectorAll(".key")) {
       const n = Number(btn.dataset.n);
       btn.style.setProperty("--d", (Math.min(st.depth[n], MAX_DEPTH) / MAX_DEPTH).toFixed(2));
