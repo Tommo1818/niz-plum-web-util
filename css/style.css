@@ -345,6 +345,7 @@ html.dark .btn.primary:hover:not(:disabled) { color: var(--night); }
   position: absolute; top: 3px; left: 5px;
   font: 400 clamp(6px, calc(var(--u) * 0.12), 9.5px) var(--font-mono); color: var(--k-sub);
 }
+.key.empty { opacity: 0.6; }
 .key.empty .main { color: var(--k-sub); font-weight: 400; }
 .key:is([data-cat="Keyboard settings"], [data-cat="Connection"], [data-cat="Mouse keys"], [data-cat="Lighting"], [data-cat="Media & system"], [data-cat="Layers"]) {
   border-color: color-mix(in oklab, var(--tint) 50%, var(--k-edge));
@@ -459,7 +460,7 @@ input[type="search"]:focus, input[type="text"]:focus, select:focus { outline: no
 .toplist li { font-variant-numeric: tabular-nums; padding: 0.15rem 0; break-inside: avoid; }
 .toplist .n { color: var(--fg-muted); margin-left: 0.5rem; font: 0.8rem var(--font-mono); }
 .subhead { margin: 1.75rem 0 0.25rem; }
-.empty { border: 1px dashed var(--border-strong); border-radius: 1rem; padding: 2.25rem; text-align: center; color: var(--fg-muted); }
+.empty:not(.key) { border: 1px dashed var(--border-strong); border-radius: 1rem; padding: 2.25rem; text-align: center; color: var(--fg-muted); }
 
 /* ---------- actuation (styled like the site's diagram-wrap) ---------- */
 .act-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1rem; align-items: start; }
